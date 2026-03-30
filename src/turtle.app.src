@@ -9,7 +9,7 @@
     xmerl,
 
     amqp_client,
-    exometer_core,
+    imetrics,
     gproc,
     uuid
    ]},

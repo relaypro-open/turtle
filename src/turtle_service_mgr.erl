@@ -56,8 +56,6 @@ where(ChannelName) ->
 init([#{ connection := ConnName, name := Name } = Conf]) ->
     ok = validate_config(Conf),
     Ref = gproc:nb_wait({n,l,{turtle, connection, ConnName}}),
-    ok = exometer:ensure([ConnName, Name, msgs], spiral, []),
-    ok = exometer:ensure([ConnName, Name, latency], histogram, []),
     {ok, {initializing, Ref, Conf}}.
 
 %% @private

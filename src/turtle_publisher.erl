@@ -172,14 +172,12 @@ update_configuration(Name, Connection, Decls, InOpts) ->
 %% @private
 init([{takeover, Name}, ConnName, Options]) ->
     Ref = gproc:nb_wait({n,l,{turtle,connection, ConnName}}),
-    ok = exometer:ensure([ConnName, Name, casts], spiral, []),
     {ok, {initializing_takeover, Name, Ref, ConnName, Options}};
 init([Name, ConnName, Options]) ->
     %% Initialize the system in the {initializing,...} state and await the presence of
     %% a connection under the given name without blocking the process. We replace
     %% the state with a #state{} record once that happens (see handle_info/2)
     Ref = gproc:nb_wait({n,l,{turtle,connection,ConnName}}),
-    ok = exometer:ensure([ConnName, Name, casts], spiral, []),
     {ok, {initializing, Name, Ref, ConnName, Options}}.
 
 %% @private
@@ -190,7 +188,7 @@ handle_call(_Pub, _From, {initializing_takeover, _, _, _, _} = Init) ->
 handle_call({Kind, {publish, Pub, Props, Payload}}, From,
     #state {conn_name = ConnName, name = Name } = InState) ->
     Res =  publish({Kind, From}, Pub, #amqp_msg { props = Props, payload = Payload }, InState),
-    exometer:update([ConnName, Name, Kind], 1),
+    imetrics:add([ConnName, Name, Kind], 1),
     Res;
 handle_call({rpc_cancel, {_Pid, CorrID}}, _From, #state { in_flight = IF } = State) ->
     {reply, ok, State#state { in_flight = track_cancel(CorrID, IF) }};
@@ -216,10 +214,10 @@ handle_cast({publish, Pub, Props, Payload},
     #state { conn_name = ConnName, name = Name } = InState) ->
     case publish({cast, undefined}, Pub, #amqp_msg { props = Props, payload = Payload }, InState) of
         {noreply, State} ->
-            exometer:update([ConnName, Name, casts], 1),
+            imetrics:add([ConnName, Name, casts], 1),
             {noreply, State};
         {reply, _Rep, State} ->
-            exometer:update([ConnName, Name, casts], 1),
+            imetrics:add([ConnName, Name, casts], 1),
             {noreply, State}
     end;
 handle_cast(Cast, State) ->
@@ -354,7 +352,7 @@ handle_deliver(Tag, #amqp_msg { payload = Payload, props = Props },
     end.
 
 exo_update(#state { conn_name = ConnName, name = Name }, T, C) ->
-    exometer:update([ConnName, Name, T], C).
+    imetrics:add([ConnName, Name, T], C).
 
 %% Compute the properties of an AMQP message
 properties(ContentType, #{ delivery_mode := persistent }) ->
